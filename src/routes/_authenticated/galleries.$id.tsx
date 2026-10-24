@@ -111,7 +111,7 @@ function EditGallery() {
     }
     setPendingCover(file);
     setAdjustmentPreview(URL.createObjectURL(file));
-    setZoom(1);
+    setZoom(1.1);
     setOffset({ x: 50, y: 50 });
   }
 
@@ -165,8 +165,8 @@ function EditGallery() {
     const overflowX = adjustmentCanvas.current.width - image.naturalWidth * scale;
     const overflowY = adjustmentCanvas.current.height - image.naturalHeight * scale;
     setOffset((current) => ({
-      x: overflowX ? Math.max(0, Math.min(100, current.x + (dx / overflowX) * 100)) : current.x,
-      y: overflowY ? Math.max(0, Math.min(100, current.y + (dy / overflowY) * 100)) : current.y,
+      x: Math.abs(overflowX) > 1 ? Math.max(0, Math.min(100, current.x + (dx / overflowX) * 100)) : current.x,
+      y: Math.abs(overflowY) > 1 ? Math.max(0, Math.min(100, current.y + (dy / overflowY) * 100)) : current.y,
     }));
   }
 
@@ -177,7 +177,7 @@ function EditGallery() {
     const b = event.touches[1]!;
     const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     if (pinchDistance.current !== null) {
-      setZoom((current) => Math.max(1, Math.min(3, current * (distance / pinchDistance.current!))));
+      setZoom((current) => Math.max(1, Math.min(4, current * (distance / pinchDistance.current!))));
     }
     pinchDistance.current = distance;
   }
@@ -227,8 +227,8 @@ function EditGallery() {
             {adjustmentPreview && (
               <div className="space-y-5">
                 <div
-                  className="relative aspect-[8/3] touch-none select-none overflow-hidden rounded-xl bg-[#09090b]"
-                  onPointerDown={(event) => { dragPoint.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
+                  className="relative aspect-[8/3] touch-none select-none overflow-hidden rounded-xl bg-[#09090b] ring-2 ring-inset ring-white/80 cursor-grab active:cursor-grabbing"
+                  onPointerDown={(event) => { if (event.button !== 0) return; event.preventDefault(); dragPoint.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
                   onPointerMove={moveCover}
                   onPointerUp={() => { dragPoint.current = null; }}
                   onPointerCancel={() => { dragPoint.current = null; }}
@@ -242,14 +242,15 @@ function EditGallery() {
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />
                   <h1 className="pointer-events-none absolute inset-x-0 bottom-5 px-6 text-center text-2xl font-medium tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
                 </div>
+                <p className="text-center text-xs text-muted-foreground">Arraste a imagem dentro da moldura para escolher o enquadramento da capa.</p>
                 <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm"><span>Zoom</span><span className="text-muted-foreground">{zoom.toFixed(1)}×</span></div>
-                    <div className="flex items-center gap-3"><ZoomOut className="size-4 text-muted-foreground" /><Slider min={1} max={3} step={0.05} value={[zoom]} onValueChange={(value) => setZoom(value[0] ?? 1)} aria-label="Zoom da capa" /><ZoomIn className="size-4 text-muted-foreground" /></div>
+                    <div className="flex items-center gap-3"><ZoomOut className="size-4 text-muted-foreground" /><Slider min={1} max={4} step={0.05} value={[zoom]} onValueChange={(value) => setZoom(value[0] ?? 1)} aria-label="Zoom da capa" /><ZoomIn className="size-4 text-muted-foreground" /></div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="outline" size="icon" onClick={() => setZoom((value) => Math.max(1, Number((value - 0.1).toFixed(1))))} disabled={zoom <= 1} aria-label="Diminuir zoom"><ZoomOut className="size-4" /></Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setZoom((value) => Math.min(3, Number((value + 0.1).toFixed(1))))} disabled={zoom >= 3} aria-label="Aumentar zoom"><ZoomIn className="size-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setZoom((value) => Math.min(4, Number((value + 0.1).toFixed(1))))} disabled={zoom >= 4} aria-label="Aumentar zoom"><ZoomIn className="size-4" /></Button>
                     <Button type="button" variant="ghost" onClick={() => { setZoom(1); setOffset({ x: 50, y: 50 }); }}>Redefinir</Button>
                   </div>
                 </div>
