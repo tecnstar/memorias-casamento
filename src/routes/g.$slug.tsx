@@ -96,7 +96,7 @@ function GuestGallery() {
       </main>
     );
 
-  if (token) return <Photos slug={slug} token={token} title={q.data.title} description={q.data.description} coverUrl={q.data.coverUrl} onExpired={() => saveToken(null)} />;
+  if (token) return <Photos slug={slug} token={token} title={q.data.title} onExpired={() => saveToken(null)} />;
 
   return (
     <main className="relative flex min-h-screen items-end justify-center overflow-hidden bg-muted px-5 pb-10 sm:items-center">
@@ -116,7 +116,7 @@ function GuestGallery() {
 
 type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; comments: number };
 
-function Photos({ slug, token, title, description, coverUrl, onExpired }: { slug: string; token: string; title: string; description: string | null; coverUrl: string | null; onExpired: () => void }) {
+function Photos({ slug, token, title, onExpired }: { slug: string; token: string; title: string; onExpired: () => void }) {
   const qc = useQueryClient();
   const list = useServerFn(listPhotos);
   const react = useServerFn(toggleReaction);
@@ -212,36 +212,11 @@ function Photos({ slug, token, title, description, coverUrl, onExpired }: { slug
 
   return (
     <div className="relative flex flex-col min-h-screen">
-      {/* =========================
-         HERO / FEATURED IMAGE
-         ========================= */}
       <main className="relative min-h-screen overflow-hidden bg-[#09090b] pb-28 text-white">
-      <section className="relative mx-auto h-[30vh] min-h-52 max-h-[360px] w-full overflow-hidden sm:h-[34vh] sm:px-6 sm:pt-5">
-        <div className="relative h-full w-full overflow-hidden bg-zinc-900 sm:rounded-3xl sm:border sm:border-white/10">
-          {coverUrl ? (
-            <img src={coverUrl} alt={title} className="absolute inset-0 h-full w-full object-cover" />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#16141b]">
-              <Camera className="size-12 text-white/20" />
-            </div>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/15" />
-          <div className="absolute inset-x-0 bottom-0 px-6 pb-6 sm:px-10 sm:pb-8">
-            <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.28em] text-white/70">Memórias</p>
-            <h1 className="max-w-3xl text-3xl font-medium tracking-tight text-white drop-shadow sm:text-5xl">{title}</h1>
-            {description && <p className="mt-2 max-w-2xl text-sm text-white/75 sm:text-base">{description}</p>}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto flex min-h-[55vh] w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 py-8 sm:px-8 sm:py-10">
-        <div className="mb-5 flex items-end justify-between px-6 sm:px-2">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">A coleção</p>
-            <p className="mt-1 text-sm text-white/65">{photos.length} {photos.length === 1 ? "memória" : "memórias"}</p>
-          </div>
-          {photos.length > 0 && <span className="font-mono text-xs tracking-widest text-white/50">{String(currentSlide + 1).padStart(2, "0")} <span className="text-white/25">/</span> {String(photos.length).padStart(2, "0")}</span>}
-        </div>
+        <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 sm:px-10 sm:pt-8">
+          <h1 className="text-2xl font-medium tracking-tight text-white sm:text-4xl">{title}</h1>
+        </header>
+      <section className="mx-auto flex min-h-[calc(100vh-90px)] w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 py-3 sm:px-8 sm:py-4">
         {q.error ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
