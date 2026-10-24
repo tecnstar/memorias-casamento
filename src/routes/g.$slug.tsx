@@ -214,7 +214,7 @@ function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; tok
     <div className="relative flex flex-col min-h-screen">
       <main className="relative min-h-screen overflow-hidden bg-[#09090b] pb-28 text-white">
         {coverUrl ? (
-          <section className="relative h-[30vh] min-h-52 max-h-[340px] overflow-hidden sm:h-[34vh]">
+          <section className="relative aspect-[8/3] w-full overflow-hidden">
             <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
             <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-[#09090b]" />
             <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />

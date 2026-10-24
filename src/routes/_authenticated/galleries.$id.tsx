@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteGallery, getMyGallery, updateGallery } from "@/lib/gallery.functions";
 import { validateImage } from "@/lib/gallery-rules";
@@ -53,8 +53,9 @@ function EditGallery() {
   const [adjustmentPreview, setAdjustmentPreview] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 50, y: 50 });
-  const [rotation, setRotation] = useState(0);
   const dragPoint = useRef<{ x: number; y: number } | null>(null);
+  const adjustmentCanvas = useRef<HTMLCanvasElement>(null);
+  const adjustmentImage = useRef<HTMLImageElement | null>(null);
   const pinchDistance = useRef<number | null>(null);
   const [pwMode, setPwMode] = useState<"keep" | "set" | "remove">("keep");
   const [password, setPassword] = useState("");
@@ -69,6 +70,38 @@ function EditGallery() {
     setCoverPreview(q.data.coverUrl);
   }, [q.data]);
 
+  useEffect(() => {
+    if (!adjustmentPreview) return;
+    const render = () => {
+      const image = adjustmentImage.current;
+      const canvas = adjustmentCanvas.current;
+      const context = canvas?.getContext("2d");
+      if (!image || !canvas || !context) return;
+      const width = canvas.width;
+      const height = canvas.height;
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale * zoom;
+      const drawHeight = image.naturalHeight * scale * zoom;
+      const offsetX = (width - drawWidth) * (offset.x / 100);
+      const offsetY = (height - drawHeight) * (offset.y / 100);
+      context.clearRect(0, 0, width, height);
+      context.save();
+      context.translate(width / 2 + offsetX, height / 2 + offsetY);
+      context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      context.restore();
+    };
+    if (adjustmentImage.current?.src === adjustmentPreview) {
+      render();
+    } else {
+      const image = new Image();
+      image.onload = () => {
+        adjustmentImage.current = image;
+        render();
+      };
+      image.src = adjustmentPreview;
+    }
+  }, [adjustmentPreview, offset, zoom]);
+
   function onCover(file?: File) {
     if (!file) return;
     const err = validateImage(file);
@@ -80,7 +113,6 @@ function EditGallery() {
     setAdjustmentPreview(URL.createObjectURL(file));
     setZoom(1);
     setOffset({ x: 50, y: 50 });
-    setRotation(0);
   }
 
   function cancelCoverAdjustment() {
@@ -89,30 +121,13 @@ function EditGallery() {
     setPendingCover(null);
     setZoom(1);
     setOffset({ x: 50, y: 50 });
-    setRotation(0);
   }
 
   async function confirmCoverAdjustment() {
-    if (!pendingCover || !adjustmentPreview) return;
+    if (!pendingCover || !adjustmentCanvas.current) return;
     setBusy(true);
     try {
-      const image = new Image();
-      image.src = adjustmentPreview;
-      await image.decode();
-      const width = 1600;
-      const height = 600;
-      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-      const drawWidth = image.naturalWidth * scale;
-      const drawHeight = image.naturalHeight * scale;
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Não foi possível ajustar esta imagem.");
-      context.translate(width / 2 + ((width - drawWidth) * (offset.x / 100)), height / 2 + ((height - drawHeight) * (offset.y / 100)));
-      context.rotate((rotation * Math.PI) / 180);
-      context.scale(zoom, zoom);
-      context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      const canvas = adjustmentCanvas.current;
       const adjusted = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Não foi possível gerar a capa.")), "image/png"));
       const path = `covers/${user.id}/${crypto.randomUUID()}.png`;
       const { error } = await supabase.storage.from("media").upload(path, adjusted, { contentType: "image/png" });
@@ -129,14 +144,18 @@ function EditGallery() {
   }
 
   function moveCover(event: React.PointerEvent<HTMLDivElement>) {
-    if (!dragPoint.current) return;
+    if (!dragPoint.current || !adjustmentImage.current || !adjustmentCanvas.current) return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    const dx = event.clientX - dragPoint.current.x;
-    const dy = event.clientY - dragPoint.current.y;
+    const dx = (event.clientX - dragPoint.current.x) * (adjustmentCanvas.current.width / bounds.width);
+    const dy = (event.clientY - dragPoint.current.y) * (adjustmentCanvas.current.height / bounds.height);
     dragPoint.current = { x: event.clientX, y: event.clientY };
+    const image = adjustmentImage.current;
+    const scale = Math.max(adjustmentCanvas.current.width / image.naturalWidth, adjustmentCanvas.current.height / image.naturalHeight) * zoom;
+    const overflowX = adjustmentCanvas.current.width - image.naturalWidth * scale;
+    const overflowY = adjustmentCanvas.current.height - image.naturalHeight * scale;
     setOffset((current) => ({
-      x: Math.max(0, Math.min(100, current.x - (dx / bounds.width) * 100)),
-      y: Math.max(0, Math.min(100, current.y - (dy / bounds.height) * 100)),
+      x: overflowX ? Math.max(0, Math.min(100, current.x + (dx / overflowX) * 100)) : current.x,
+      y: overflowY ? Math.max(0, Math.min(100, current.y + (dy / overflowY) * 100)) : current.y,
     }));
   }
 
@@ -192,7 +211,7 @@ function EditGallery() {
           <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-3xl">
             <DialogHeader>
               <DialogTitle>Ajustar imagem de capa</DialogTitle>
-              <DialogDescription>Arraste para reposicionar, use o zoom ou gire até encontrar o enquadramento ideal.</DialogDescription>
+              <DialogDescription>Arraste para reposicionar e ajuste o zoom até encontrar o enquadramento ideal.</DialogDescription>
             </DialogHeader>
             {adjustmentPreview && (
               <div className="space-y-5">
@@ -202,19 +221,14 @@ function EditGallery() {
                   onPointerMove={moveCover}
                   onPointerUp={() => { dragPoint.current = null; }}
                   onPointerCancel={() => { dragPoint.current = null; }}
-                  onTouchStart={(event) => { if (event.touches.length === 2) pinchDistance.current = Math.hypot(event.touches[0]!.clientX - event.touches[1]!.clientX, event.touches[0]!.clientY - event.touches[1]!.clientY); }}
+                  onTouchStart={(event) => { if (event.touches.length === 2) { dragPoint.current = null; pinchDistance.current = Math.hypot(event.touches[0]!.clientX - event.touches[1]!.clientX, event.touches[0]!.clientY - event.touches[1]!.clientY); } }}
                   onTouchMove={updatePinch}
-                  onTouchEnd={() => { pinchDistance.current = null; }}
+                  onTouchEnd={() => { pinchDistance.current = null; dragPoint.current = null; }}
                 >
-                  <img
-                    src={adjustmentPreview}
-                    alt="Prévia do enquadramento"
-                    draggable={false}
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-150"
-                    style={{ objectPosition: `${offset.x}% ${offset.y}%`, transform: `scale(${zoom}) rotate(${rotation}deg)` }}
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b]/80 via-transparent to-transparent" />
-                  <p className="pointer-events-none absolute bottom-3 left-4 text-lg font-medium text-white drop-shadow">{title}</p>
+                  <canvas ref={adjustmentCanvas} width={1600} height={600} className="absolute inset-0 h-full w-full object-cover" aria-label="Prévia do enquadramento da capa" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-[#09090b]" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />
+                  <h1 className="pointer-events-none absolute inset-x-0 bottom-5 px-6 text-center text-2xl font-medium tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
                 </div>
                 <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="space-y-2">
@@ -222,9 +236,9 @@ function EditGallery() {
                     <div className="flex items-center gap-3"><ZoomOut className="size-4 text-muted-foreground" /><Slider min={1} max={3} step={0.05} value={[zoom]} onValueChange={(value) => setZoom(value[0] ?? 1)} aria-label="Zoom da capa" /><ZoomIn className="size-4 text-muted-foreground" /></div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button type="button" variant="outline" size="icon" onClick={() => setRotation((value) => (value - 90 + 360) % 360)} aria-label="Girar para a esquerda"><RotateCcw className="size-4" /></Button>
-                    <Button type="button" variant="outline" size="icon" onClick={() => setRotation((value) => (value + 90) % 360)} aria-label="Girar para a direita"><RotateCw className="size-4" /></Button>
-                    <Button type="button" variant="ghost" onClick={() => { setZoom(1); setOffset({ x: 50, y: 50 }); setRotation(0); }}>Redefinir</Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setZoom((value) => Math.max(1, Number((value - 0.1).toFixed(1))))} disabled={zoom <= 1} aria-label="Diminuir zoom"><ZoomOut className="size-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setZoom((value) => Math.min(3, Number((value + 0.1).toFixed(1))))} disabled={zoom >= 3} aria-label="Aumentar zoom"><ZoomIn className="size-4" /></Button>
+                    <Button type="button" variant="ghost" onClick={() => { setZoom(1); setOffset({ x: 50, y: 50 }); }}>Redefinir</Button>
                   </div>
                 </div>
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
