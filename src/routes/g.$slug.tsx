@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/g/$slug")({
@@ -262,7 +262,7 @@ function Photos({ slug, token, title, description, coverUrl, onExpired }: { slug
           </div>
         ) : (
           <Carousel
-            opts={{ loop: photos.length > 1 }}
+            opts={{ loop: photos.length > 1, align: "center", duration: 32 }}
             setApi={(api) => {
               if (!api) return;
               setCurrentSlide(api.selectedScrollSnap());
@@ -272,12 +272,12 @@ function Photos({ slug, token, title, description, coverUrl, onExpired }: { slug
             }}
             className="w-full"
           >
-            <CarouselContent className="items-center py-5">
+            <CarouselContent className="items-center overflow-visible py-5">
               {photos.map((p, index) => (
-                <CarouselItem key={p.id} className="basis-[82%] pl-3 transition-all duration-500 sm:basis-[68%] sm:pl-5 lg:basis-[56%]">
-                  <article className={cn("relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-[0_24px_70px_rgba(0,0,0,0.55)] transition-all duration-500", index === currentSlide ? "scale-100 opacity-100" : "scale-[0.92] opacity-55")}>
-                    <button className="flex h-[54vh] max-h-[620px] min-h-[320px] w-full items-center justify-center bg-black/30 p-3 sm:h-[58vh] sm:p-5" onClick={() => setOpen(p)} aria-label={`Ver foto de ${p.uploaderName}`}>
-                      <img src={p.url} alt={`Foto de ${p.uploaderName}`} className="max-h-full max-w-full rounded-xl object-contain shadow-2xl" />
+                <CarouselItem key={p.id} className={cn("basis-[78%] pl-0 transition-all duration-500 sm:basis-[68%] lg:basis-[58%]", index > 0 && "-ml-[12%]", index === currentSlide ? "relative z-10 scale-100 opacity-100" : "relative z-0 scale-[0.94] opacity-75")}>
+                  <article className="relative overflow-hidden rounded-xl transition-transform duration-500">
+                    <button className="flex h-[54vh] max-h-[620px] min-h-[320px] w-full items-center justify-center bg-transparent p-0 sm:h-[58vh]" onClick={() => setOpen(p)} aria-label={`Ver foto de ${p.uploaderName}`}>
+                      <img src={p.url} alt={`Foto de ${p.uploaderName}`} className="max-h-full max-w-full rounded-xl object-contain" />
                     </button>
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-5 pb-4 pt-12 sm:px-7 sm:pb-5">
                       <span className="truncate pr-4 text-sm font-medium text-white/90">{p.uploaderName}</span>
@@ -294,12 +294,6 @@ function Photos({ slug, token, title, description, coverUrl, onExpired }: { slug
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious
-              className="absolute left-0 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all z-20"
-            />
-            <CarouselNext
-              className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all z-20"
-            />
           </Carousel>
         )}
       </section>
