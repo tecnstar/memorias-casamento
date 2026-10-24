@@ -216,20 +216,22 @@ function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; tok
 
   return (
     <div className="relative flex flex-col min-h-screen">
-      <main className="relative min-h-screen overflow-hidden bg-[#09090b] pb-28 text-white">
+      <main className="relative min-h-screen overflow-hidden bg-[linear-gradient(135deg,#050505_0%,#180914_52%,#090706_100%)] pb-28 text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 z-0 size-96 rounded-full bg-pink-600/15 blur-[110px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-28 z-0 size-[28rem] rounded-full bg-orange-500/10 blur-[120px]" />
         {coverUrl ? (
           <section className="relative aspect-[8/3] w-full overflow-hidden">
             <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-[#09090b]" />
-            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />
-            <h1 className="absolute inset-x-0 bottom-5 z-10 px-6 text-center text-2xl font-medium tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
+            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20" />
+            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+            <h1 className="absolute inset-x-0 bottom-5 z-10 bg-gradient-to-r from-rose-100 via-pink-200 to-orange-200 bg-clip-text px-6 text-center text-2xl font-medium tracking-tight text-transparent drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
           </section>
         ) : (
-          <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
-            <h1 className="text-2xl font-medium tracking-tight text-white sm:text-4xl">{title}</h1>
+          <header className="relative z-10 mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
+            <h1 className="bg-gradient-to-r from-rose-100 via-pink-200 to-orange-200 bg-clip-text text-2xl font-medium tracking-tight text-transparent sm:text-4xl">{title}</h1>
           </header>
         )}
-      <section className={cn("mx-auto flex w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 sm:px-8", coverUrl ? "min-h-[70vh] py-2 sm:py-3" : "min-h-[calc(100vh-90px)] py-3 sm:py-4")}>
+      <section className={cn("relative z-10 mx-auto flex w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 sm:px-8", coverUrl ? "min-h-[70vh] py-2 sm:py-3" : "min-h-[calc(100vh-90px)] py-3 sm:py-4")}>
         {q.error ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
