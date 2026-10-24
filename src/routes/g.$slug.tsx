@@ -96,7 +96,7 @@ function GuestGallery() {
       </main>
     );
 
-  if (token) return <Photos slug={slug} token={token} title={q.data.title} coverUrl={q.data.coverUrl} onExpired={() => saveToken(null)} />;
+  if (token) return <Photos slug={slug} token={token} title={q.data.title} onExpired={() => saveToken(null)} />;
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#050505_0%,#180914_52%,#090706_100%)] px-5 py-10">
@@ -120,7 +120,7 @@ function GuestGallery() {
 
 type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; comments: number };
 
-function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; token: string; title: string; coverUrl: string | null; onExpired: () => void }) {
+function Photos({ slug, token, title, onExpired }: { slug: string; token: string; title: string; onExpired: () => void }) {
   const qc = useQueryClient();
   const list = useServerFn(listPhotos);
   const react = useServerFn(toggleReaction);
@@ -219,19 +219,10 @@ function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; tok
       <main className="relative min-h-screen overflow-hidden bg-[linear-gradient(135deg,#050505_0%,#180914_52%,#090706_100%)] pb-28 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 z-0 size-96 rounded-full bg-pink-600/15 blur-[110px]" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-28 z-0 size-[28rem] rounded-full bg-orange-500/10 blur-[120px]" />
-        {coverUrl ? (
-          <section className="relative aspect-[8/3] w-full overflow-hidden">
-            <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20" />
-            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-            <h1 className="absolute inset-x-0 bottom-5 z-10 bg-gradient-to-r from-rose-100 via-pink-200 to-orange-200 bg-clip-text px-6 text-center text-2xl font-medium tracking-tight text-transparent drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
-          </section>
-        ) : (
-          <header className="relative z-10 mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
-            <h1 className="bg-gradient-to-r from-rose-100 via-pink-200 to-orange-200 bg-clip-text text-2xl font-medium tracking-tight text-transparent sm:text-4xl">{title}</h1>
-          </header>
-        )}
-      <section className={cn("relative z-10 mx-auto flex w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 sm:px-8", coverUrl ? "min-h-[70vh] py-2 sm:py-3" : "min-h-[calc(100vh-90px)] py-3 sm:py-4")}>
+        <header className="relative z-10 mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
+          <h1 className="bg-gradient-to-r from-rose-100 via-pink-200 to-orange-200 bg-clip-text text-2xl font-medium tracking-tight text-transparent sm:text-4xl">{title}</h1>
+        </header>
+      <section className="relative z-10 mx-auto flex min-h-[calc(100vh-90px)] w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 py-2 sm:px-8 sm:py-3">
         {q.error ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
@@ -266,7 +257,7 @@ function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; tok
               {photos.map((p, index) => (
                 <CarouselItem key={p.id} className={cn("basis-[78%] pl-0 transition-all duration-500 sm:basis-[68%] lg:basis-[58%]", index > 0 && "-ml-[12%]", index === currentSlide ? "relative z-10 scale-100 opacity-100" : "relative z-0 scale-[0.94] opacity-75")}>
                   <article className="relative overflow-hidden rounded-xl transition-transform duration-500">
-                    <button className="flex h-[54vh] max-h-[620px] min-h-[320px] w-full items-center justify-center bg-transparent p-0 sm:h-[58vh]" onClick={() => setOpen(p)} aria-label={`Ver foto de ${p.uploaderName}`}>
+                    <button className="flex h-[68vh] max-h-[760px] min-h-[320px] w-full items-center justify-center bg-transparent p-0 sm:h-[72vh]" onClick={() => setOpen(p)} aria-label={`Ver foto de ${p.uploaderName}`}>
                       <img src={p.url} alt={`Foto de ${p.uploaderName}`} className="max-h-full max-w-full rounded-xl object-contain" />
                     </button>
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-5 pb-4 pt-12 sm:px-7 sm:pb-5">
