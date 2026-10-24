@@ -213,7 +213,7 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
   return (
     <div className="relative flex flex-col min-h-screen">
       <main className="relative min-h-screen overflow-hidden bg-[#09090b] pb-28 text-white">
-        <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 sm:px-10 sm:pt-8">
+        <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
           <h1 className="text-2xl font-medium tracking-tight text-white sm:text-4xl">{title}</h1>
         </header>
       <section className="mx-auto flex min-h-[calc(100vh-90px)] w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 py-3 sm:px-8 sm:py-4">
