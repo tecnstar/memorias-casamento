@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Heart, MessageCircle, Camera, ImagePlus, Trash2 } from "lucide-react";
+import { Heart, MessageCircle, Camera, ImagePlus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   addComment, confirmUpload, createUpload, deletePhoto, enterGallery,
@@ -13,7 +13,9 @@ import { validateImage } from "@/lib/gallery-rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } from "@/components/ui/dialog";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/g/$slug")({
   head: () => ({
@@ -124,6 +126,12 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
   const qk = ["photos", slug];
   const q = useQuery({ queryKey: qk, queryFn: () => list({ data: { slug, token, visitorId: vid } }), refetchInterval: 20000 });
 
+  // New UI state
+  const [showUploadMenu, setShowUploadMenu] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<FileList | null>(null);
+  const [showNameModal, setShowNameModal] = useState(false);
+  const [currentSlide, setCurrentSlide] = useState(0);
+
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setIsOwner(!!data.session)); }, []);
   useEffect(() => { if ((q.error as Error)?.message === "ACCESS_DENIED") onExpired(); }, [q.error, onExpired]);
 
@@ -156,6 +164,25 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
     qc.invalidateQueries({ queryKey: qk });
   }
 
+  function handleFileSelect(files: FileList | null) {
+    if (!files?.length) return;
+    const who = name.trim();
+    if (!who) {
+      setPendingFiles(files);
+      setShowNameModal(true);
+      return;
+    }
+    upload(files);
+  }
+
+  function handleNameSubmit() {
+    if (!name.trim() || !pendingFiles) return;
+    localStorage.setItem("memorias:name", name.trim());
+    setShowNameModal(false);
+    upload(pendingFiles);
+    setPendingFiles(null);
+  }
+
   async function heart(p: Photo) {
     try {
       await react({ data: { slug, token, photoId: p.id, visitorId: vid } });
@@ -177,61 +204,197 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
   const current = open ? photos.find((p) => p.id === open.id) ?? open : null;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-center text-4xl">{title}</h1>
-      <section className="mx-auto mb-8 max-w-md space-y-3 rounded-2xl border bg-card p-4">
-        <Input placeholder="Seu nome" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="h-11" aria-label="Seu nome" />
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="h-11" disabled={!!uploading} onClick={() => libRef.current?.click()}><ImagePlus /> Galeria</Button>
-          <Button variant="outline" className="h-11" disabled={!!uploading} onClick={() => camRef.current?.click()}><Camera /> Câmera</Button>
-        </div>
-        <input ref={libRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
-        <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => upload(e.target.files)} />
-        {uploading && <p className="text-center text-sm text-muted-foreground">{uploading}</p>}
-      </section>
+    <div className="relative h-screen flex flex-col">
+      {/* Header */}
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/60 to-transparent">
+        <h1 className="text-lg font-medium text-white drop-shadow-lg truncate max-w-[70%]">{title}</h1>
+        {photos.length > 0 && (
+          <span className="text-sm text-white/80 bg-black/30 px-3 py-1 rounded-full backdrop-blur-sm">
+            {currentSlide + 1} / {photos.length}
+          </span>
+        )}
+      </header>
 
-      {q.isLoading && <p className="text-center text-muted-foreground">Carregando fotos…</p>}
-      {q.data && photos.length === 0 && <p className="text-center text-muted-foreground">Nenhuma foto ainda — seja o primeiro a enviar!</p>}
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {photos.map((p) => (
-          <li key={p.id} className="overflow-hidden rounded-xl border bg-card">
-            <button className="block aspect-square w-full" onClick={() => setOpen(p)} aria-label={`Abrir foto de ${p.uploaderName}`}>
-              <img src={p.url} alt={`Foto de ${p.uploaderName}`} loading="lazy" className="h-full w-full object-cover" />
-            </button>
-            <div className="flex items-center justify-between px-2 py-1.5 text-sm">
-              <span className="truncate text-muted-foreground">{p.uploaderName}</span>
-              <span className="flex items-center gap-2">
-                <button onClick={() => heart(p)} className="flex items-center gap-1" aria-label="Curtir">
-                  <Heart className={`size-4 ${p.reacted ? "fill-primary text-primary" : ""}`} />{p.reactions}
-                </button>
-                <span className="flex items-center gap-1"><MessageCircle className="size-4" />{p.comments}</span>
-              </span>
+      {/* Carousel */}
+      <div className="flex-1 flex items-center justify-center bg-black overflow-hidden">
+        {q.error ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-8">
+            <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
+            <Button variant="outline" onClick={() => q.refetch()}>Tentar novamente</Button>
+          </div>
+        ) : q.isLoading ? (
+          <div className="flex flex-col items-center justify-center h-full">
+            <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            <p className="text-muted-foreground text-sm mt-4">Carregando fotos…</p>
+          </div>
+        ) : photos.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-8">
+            <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
+              <Camera className="size-10 text-muted-foreground" />
             </div>
-          </li>
-        ))}
-      </ul>
+            <h2 className="text-2xl font-medium mb-2">Nenhuma foto ainda</h2>
+            <p className="text-muted-foreground">Seja o primeiro a enviar uma foto para esta galeria</p>
+          </div>
+        ) : (
+          <Carousel
+            opts={{ loop: photos.length > 1 }}
+            setApi={(api) => {
+              if (!api) return;
+              setCurrentSlide(api.selectedScrollSnap());
+              api.on("select", () => {
+                setCurrentSlide(api.selectedScrollSnap());
+              });
+            }}
+            className="w-full h-full"
+          >
+            <CarouselContent className="h-screen">
+              {photos.map((p) => (
+                <CarouselItem key={p.id} className="h-screen flex items-center justify-center p-0 sm:p-4">
+                  <button
+                    className="relative w-full h-full flex items-center justify-center group"
+                    onClick={() => setOpen(p)}
+                  >
+                    <img
+                      src={p.url}
+                      alt={`Foto de ${p.uploaderName}`}
+                      className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none">
+                      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 pointer-events-auto">
+                        <span className="text-white text-sm font-medium bg-black/40 px-3 py-1.5 rounded-full backdrop-blur-sm">
+                          {p.uploaderName}
+                        </span>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); heart(p); }}
+                          className="flex items-center gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors backdrop-blur-sm"
+                        >
+                          <Heart className={`size-5 ${p.reacted ? "fill-red-500 text-red-500" : ""}`} />
+                          {p.reactions > 0 && <span>{p.reactions}</span>}
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setOpen(p); }}
+                          className="flex items-center gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors backdrop-blur-sm"
+                        >
+                          <MessageCircle className="size-5" />
+                          {p.comments > 0 && <span>{p.comments}</span>}
+                        </button>
+                      </div>
+                    </div>
+                  </button>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <CarouselPrevious className="left-2 sm:left-4 top-1/2 -translate-y-1/2 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all" />
+            <CarouselNext className="right-2 sm:right-4 top-1/2 -translate-y-1/2 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all" />
+          </Carousel>
+        )}
+      </div>
 
+      {/* Floating camera button */}
+      <div className="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-3">
+        {showUploadMenu && (
+          <div className="flex flex-col gap-3 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <Button
+              variant="secondary"
+              size="lg"
+              className="h-12 rounded-full shadow-lg gap-3 pr-5 bg-card/90 backdrop-blur border border-border hover:bg-card transition-all"
+              onClick={() => { setShowUploadMenu(false); libRef.current?.click(); }}
+              disabled={!!uploading}
+            >
+              <ImagePlus className="size-5" />
+              <span>Escolher da Galeria</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="h-12 rounded-full shadow-lg gap-3 pr-5 bg-card/90 backdrop-blur border border-border hover:bg-card transition-all"
+              onClick={() => { setShowUploadMenu(false); camRef.current?.click(); }}
+              disabled={!!uploading}
+            >
+              <Camera className="size-5" />
+              <span>Tirar Foto</span>
+            </Button>
+          </div>
+        )}
+        <Button
+          size="icon"
+          className={cn(
+            "h-14 w-14 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-300",
+            showUploadMenu && "rotate-45"
+          )}
+          onClick={() => setShowUploadMenu(!showUploadMenu)}
+          disabled={!!uploading}
+        >
+          {showUploadMenu ? (
+            <X className="size-6" />
+          ) : (
+            <Camera className="size-6" />
+          )}
+        </Button>
+      </div>
+
+      {/* Hidden file inputs */}
+      <input ref={libRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => handleFileSelect(e.target.files)} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => handleFileSelect(e.target.files)} />
+
+      {/* Name input modal */}
+      <Dialog open={showNameModal} onOpenChange={setShowNameModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Digite seu nome</DialogTitle>
+            <DialogDescription>Como você quer ser identificado nesta galeria?</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <Input
+              placeholder="Seu nome"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              autoFocus
+              className="h-12"
+              onKeyDown={(e) => { if (e.key === "Enter" && name.trim()) handleNameSubmit(); }}
+            />
+            <Button className="w-full h-11" onClick={handleNameSubmit} disabled={!name.trim()}>
+              Enviar foto
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Photo detail dialog */}
       <Dialog open={!!current} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[95vh] overflow-y-auto p-3 sm:max-w-2xl">
+        <DialogContent className="max-h-[95vh] overflow-y-auto p-0 sm:max-w-3xl">
           {current && (
-            <>
-              <DialogTitle className="sr-only">Foto de {current.uploaderName}</DialogTitle>
-              <img src={current.url} alt={`Foto de ${current.uploaderName}`} className="max-h-[60vh] w-full rounded-lg object-contain" />
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Enviada por {current.uploaderName}</span>
-                <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => heart(current)}>
-                    <Heart className={current.reacted ? "fill-primary text-primary" : ""} /> {current.reactions}
-                  </Button>
-                  {isOwner && <Button size="sm" variant="ghost" onClick={() => del(current)} aria-label="Excluir foto"><Trash2 /></Button>}
+            <div className="flex flex-col">
+              <img src={current.url} alt={`Foto de ${current.uploaderName}`} className="w-full object-contain max-h-[70vh] bg-black" />
+              <div className="p-4 space-y-4 bg-card">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Enviada por {current.uploaderName}</span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => heart(current)} className="gap-1.5">
+                      <Heart className={current.reacted ? "fill-primary text-primary" : ""} size={16} />
+                      {current.reactions > 0 && <span>{current.reactions}</span>}
+                    </Button>
+                    {isOwner && <Button size="sm" variant="ghost" onClick={() => del(current)} aria-label="Excluir foto"><Trash2 size={16} /></Button>}
+                  </div>
                 </div>
+                <Comments slug={slug} token={token} photoId={current.id} name={name} setName={setName} onPosted={() => qc.invalidateQueries({ queryKey: qk })} />
               </div>
-              <Comments slug={slug} token={token} photoId={current.id} name={name} setName={setName} onPosted={() => qc.invalidateQueries({ queryKey: qk })} />
-            </>
+            </div>
           )}
         </DialogContent>
       </Dialog>
-    </main>
+
+      {/* Loading overlay */}
+      {uploading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 bg-card p-6 rounded-xl shadow-xl border border-border">
+            <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            <p className="text-sm text-muted-foreground">{uploading}</p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
