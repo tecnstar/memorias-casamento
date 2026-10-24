@@ -1,16 +1,19 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteGallery, getMyGallery, updateGallery } from "@/lib/gallery.functions";
-import { extFor, validateImage } from "@/lib/gallery-rules";
+import { validateImage } from "@/lib/gallery-rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -46,6 +49,13 @@ function EditGallery() {
   const [published, setPublished] = useState(false);
   const [cover, setCover] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [pendingCover, setPendingCover] = useState<File | null>(null);
+  const [adjustmentPreview, setAdjustmentPreview] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 50, y: 50 });
+  const [rotation, setRotation] = useState(0);
+  const dragPoint = useRef<{ x: number; y: number } | null>(null);
+  const pinchDistance = useRef<number | null>(null);
   const [pwMode, setPwMode] = useState<"keep" | "set" | "remove">("keep");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,23 +69,87 @@ function EditGallery() {
     setCoverPreview(q.data.coverUrl);
   }, [q.data]);
 
-  async function onCover(file?: File) {
+  function onCover(file?: File) {
     if (!file) return;
     const err = validateImage(file);
     if (err) {
       toast.error(err);
       return;
     }
+    setPendingCover(file);
+    setAdjustmentPreview(URL.createObjectURL(file));
+    setZoom(1);
+    setOffset({ x: 50, y: 50 });
+    setRotation(0);
+  }
+
+  function cancelCoverAdjustment() {
+    if (adjustmentPreview) URL.revokeObjectURL(adjustmentPreview);
+    setAdjustmentPreview(null);
+    setPendingCover(null);
+    setZoom(1);
+    setOffset({ x: 50, y: 50 });
+    setRotation(0);
+  }
+
+  async function confirmCoverAdjustment() {
+    if (!pendingCover || !adjustmentPreview) return;
     setBusy(true);
-    const path = `covers/${user.id}/${crypto.randomUUID()}.${extFor(file.type)}`;
-    const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
-    setBusy(false);
-    if (error) {
-      toast.error("Falha ao enviar a capa. Tente novamente.");
-      return;
+    try {
+      const image = new Image();
+      image.src = adjustmentPreview;
+      await image.decode();
+      const width = 1600;
+      const height = 600;
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const drawWidth = image.naturalWidth * scale;
+      const drawHeight = image.naturalHeight * scale;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Não foi possível ajustar esta imagem.");
+      context.translate(width / 2 + ((width - drawWidth) * (offset.x / 100)), height / 2 + ((height - drawHeight) * (offset.y / 100)));
+      context.rotate((rotation * Math.PI) / 180);
+      context.scale(zoom, zoom);
+      context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      const adjusted = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Não foi possível gerar a capa.")), "image/png"));
+      const path = `covers/${user.id}/${crypto.randomUUID()}.png`;
+      const { error } = await supabase.storage.from("media").upload(path, adjusted, { contentType: "image/png" });
+      if (error) throw new Error("Falha ao enviar a capa. Tente novamente.");
+      if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview);
+      setCover(path);
+      setCoverPreview(URL.createObjectURL(adjusted));
+      cancelCoverAdjustment();
+    } catch (e) {
+      toast.error((e as Error).message || "Falha ao ajustar a capa.");
+    } finally {
+      setBusy(false);
     }
-    setCover(path);
-    setCoverPreview(URL.createObjectURL(file));
+  }
+
+  function moveCover(event: React.PointerEvent<HTMLDivElement>) {
+    if (!dragPoint.current) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - dragPoint.current.x;
+    const dy = event.clientY - dragPoint.current.y;
+    dragPoint.current = { x: event.clientX, y: event.clientY };
+    setOffset((current) => ({
+      x: Math.max(0, Math.min(100, current.x - (dx / bounds.width) * 100)),
+      y: Math.max(0, Math.min(100, current.y - (dy / bounds.height) * 100)),
+    }));
+  }
+
+  function updatePinch(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 2) return;
+    event.preventDefault();
+    const a = event.touches[0]!;
+    const b = event.touches[1]!;
+    const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (pinchDistance.current !== null) {
+      setZoom((current) => Math.max(1, Math.min(3, current * (distance / pinchDistance.current!))));
+    }
+    pinchDistance.current = distance;
   }
 
   async function onSave() {
@@ -110,10 +184,57 @@ function EditGallery() {
 
       <div className="space-y-2">
         <Label>Imagem de capa</Label>
-        <div className="relative aspect-[3/2] overflow-hidden rounded-xl border bg-muted">
-          {coverPreview && <img src={coverPreview} alt="" className="h-full w-full object-cover" />}
+        <div className="relative aspect-[8/3] overflow-hidden rounded-xl bg-muted">
+          {coverPreview && <img src={coverPreview} alt="Prévia da capa" className="h-full w-full object-cover" />}
         </div>
-        <Input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onCover(e.target.files?.[0])} disabled={busy} />
+        <Input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = ""; }} disabled={busy} />
+        <Dialog open={!!adjustmentPreview} onOpenChange={(open) => !open && cancelCoverAdjustment()}>
+          <DialogContent className="max-h-[95vh] overflow-y-auto sm:max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>Ajustar imagem de capa</DialogTitle>
+              <DialogDescription>Arraste para reposicionar, use o zoom ou gire até encontrar o enquadramento ideal.</DialogDescription>
+            </DialogHeader>
+            {adjustmentPreview && (
+              <div className="space-y-5">
+                <div
+                  className="relative aspect-[8/3] touch-none select-none overflow-hidden rounded-xl bg-[#09090b]"
+                  onPointerDown={(event) => { dragPoint.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
+                  onPointerMove={moveCover}
+                  onPointerUp={() => { dragPoint.current = null; }}
+                  onPointerCancel={() => { dragPoint.current = null; }}
+                  onTouchStart={(event) => { if (event.touches.length === 2) pinchDistance.current = Math.hypot(event.touches[0]!.clientX - event.touches[1]!.clientX, event.touches[0]!.clientY - event.touches[1]!.clientY); }}
+                  onTouchMove={updatePinch}
+                  onTouchEnd={() => { pinchDistance.current = null; }}
+                >
+                  <img
+                    src={adjustmentPreview}
+                    alt="Prévia do enquadramento"
+                    draggable={false}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-150"
+                    style={{ objectPosition: `${offset.x}% ${offset.y}%`, transform: `scale(${zoom}) rotate(${rotation}deg)` }}
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b]/80 via-transparent to-transparent" />
+                  <p className="pointer-events-none absolute bottom-3 left-4 text-lg font-medium text-white drop-shadow">{title}</p>
+                </div>
+                <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm"><span>Zoom</span><span className="text-muted-foreground">{zoom.toFixed(1)}×</span></div>
+                    <div className="flex items-center gap-3"><ZoomOut className="size-4 text-muted-foreground" /><Slider min={1} max={3} step={0.05} value={[zoom]} onValueChange={(value) => setZoom(value[0] ?? 1)} aria-label="Zoom da capa" /><ZoomIn className="size-4 text-muted-foreground" /></div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="icon" onClick={() => setRotation((value) => (value - 90 + 360) % 360)} aria-label="Girar para a esquerda"><RotateCcw className="size-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" onClick={() => setRotation((value) => (value + 90) % 360)} aria-label="Girar para a direita"><RotateCw className="size-4" /></Button>
+                    <Button type="button" variant="ghost" onClick={() => { setZoom(1); setOffset({ x: 50, y: 50 }); setRotation(0); }}>Redefinir</Button>
+                  </div>
+                </div>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button type="button" variant="outline" onClick={cancelCoverAdjustment} disabled={busy}>Cancelar</Button>
+                  <Button type="button" onClick={confirmCoverAdjustment} disabled={busy}>{busy ? "Preparando…" : "Confirmar capa"}</Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
       <div className="space-y-2">
         <Label htmlFor="t">Título</Label>
