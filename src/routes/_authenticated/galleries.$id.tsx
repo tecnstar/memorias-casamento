@@ -124,10 +124,21 @@ function EditGallery() {
   }
 
   async function confirmCoverAdjustment() {
-    if (!pendingCover || !adjustmentCanvas.current) return;
+    if (!pendingCover || !adjustmentImage.current) return;
     setBusy(true);
     try {
-      const canvas = adjustmentCanvas.current;
+      const image = adjustmentImage.current;
+      const aspect = 8 / 3;
+      const cropWidth = Math.min(image.naturalWidth, image.naturalHeight * aspect);
+      const width = Math.max(1, Math.floor(cropWidth / zoom));
+      const height = Math.max(1, Math.floor(width / aspect));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Não foi possível ajustar esta imagem.");
+      context.translate(width / 2 + (width - image.naturalWidth) * (offset.x / 100), height / 2 + (height - image.naturalHeight) * (offset.y / 100));
+      context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
       const adjusted = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Não foi possível gerar a capa.")), "image/png"));
       const path = `covers/${user.id}/${crypto.randomUUID()}.png`;
       const { error } = await supabase.storage.from("media").upload(path, adjusted, { contentType: "image/png" });
@@ -226,6 +237,7 @@ function EditGallery() {
                   onTouchEnd={() => { pinchDistance.current = null; dragPoint.current = null; }}
                 >
                   <canvas ref={adjustmentCanvas} width={1600} height={600} className="absolute inset-0 h-full w-full object-cover" aria-label="Prévia do enquadramento da capa" />
+                  <div className="pointer-events-none absolute inset-0 z-10 rounded-xl ring-1 ring-inset ring-white/70" />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-[#09090b]" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />
                   <h1 className="pointer-events-none absolute inset-x-0 bottom-5 px-6 text-center text-2xl font-medium tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
