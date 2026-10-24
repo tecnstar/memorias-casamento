@@ -99,16 +99,20 @@ function GuestGallery() {
   if (token) return <Photos slug={slug} token={token} title={q.data.title} coverUrl={q.data.coverUrl} onExpired={() => saveToken(null)} />;
 
   return (
-    <main className="relative flex min-h-screen items-end justify-center overflow-hidden bg-muted px-5 pb-10 sm:items-center">
-      {q.data.coverUrl && <img src={q.data.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-      <form onSubmit={submit} className="relative w-full max-w-sm space-y-4 rounded-2xl border bg-card/95 p-6 shadow-lg backdrop-blur">
-        <h1 className="text-4xl leading-tight">{q.data.title}</h1>
-        {q.data.description && <p className="text-muted-foreground">{q.data.description}</p>}
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#050505_0%,#180914_52%,#090706_100%)] px-5 py-10">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-pink-600/15 blur-[110px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-28 size-[28rem] rounded-full bg-orange-500/10 blur-[120px]" />
+      <form onSubmit={submit} className="relative w-full max-w-md space-y-5 rounded-3xl border border-white/10 bg-black/55 p-7 shadow-[0_24px_90px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:p-9">
+        <div className="space-y-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pink-300/80">Um álbum de memórias</p>
+          <h1 className="bg-gradient-to-r from-rose-200 via-pink-300 to-orange-200 bg-clip-text text-4xl leading-tight text-transparent sm:text-5xl">{q.data.title}</h1>
+        </div>
+        {q.data.description && <p className="text-sm leading-relaxed text-rose-100/70">{q.data.description}</p>}
         {q.data.hasPassword && (
-          <Input type="password" placeholder="Senha da galeria" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" aria-label="Senha da galeria" />
+          <Input type="password" placeholder="Senha da galeria" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 border-white/15 bg-white/5 text-white placeholder:text-rose-100/40 focus-visible:ring-pink-400" aria-label="Senha da galeria" />
         )}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="h-11 w-full" disabled={busy}>{busy ? "Abrindo…" : "Entrar na galeria"}</Button>
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        <Button type="submit" className="h-12 w-full border-0 bg-gradient-to-r from-pink-600 via-rose-500 to-orange-400 font-semibold text-white shadow-lg shadow-pink-950/30 transition hover:brightness-110" disabled={busy}>{busy ? "Abrindo…" : "Entrar na galeria"}</Button>
       </form>
     </main>
   );
