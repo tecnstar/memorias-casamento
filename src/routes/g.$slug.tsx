@@ -96,7 +96,7 @@ function GuestGallery() {
       </main>
     );
 
-  if (token) return <Photos slug={slug} token={token} title={q.data.title} onExpired={() => saveToken(null)} />;
+  if (token) return <Photos slug={slug} token={token} title={q.data.title} coverUrl={q.data.coverUrl} onExpired={() => saveToken(null)} />;
 
   return (
     <main className="relative flex min-h-screen items-end justify-center overflow-hidden bg-muted px-5 pb-10 sm:items-center">
@@ -116,7 +116,7 @@ function GuestGallery() {
 
 type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; comments: number };
 
-function Photos({ slug, token, title, onExpired }: { slug: string; token: string; title: string; onExpired: () => void }) {
+function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; token: string; title: string; coverUrl: string | null; onExpired: () => void }) {
   const qc = useQueryClient();
   const list = useServerFn(listPhotos);
   const react = useServerFn(toggleReaction);
@@ -213,10 +213,19 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
   return (
     <div className="relative flex flex-col min-h-screen">
       <main className="relative min-h-screen overflow-hidden bg-[#09090b] pb-28 text-white">
-        <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
-          <h1 className="text-2xl font-medium tracking-tight text-white sm:text-4xl">{title}</h1>
-        </header>
-      <section className="mx-auto flex min-h-[calc(100vh-90px)] w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 py-3 sm:px-8 sm:py-4">
+        {coverUrl ? (
+          <section className="relative h-[30vh] min-h-52 max-h-[340px] overflow-hidden sm:h-[34vh]">
+            <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-[#09090b]" />
+            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#09090b] via-[#09090b]/45 to-transparent" />
+            <h1 className="absolute inset-x-0 bottom-5 z-10 px-6 text-center text-2xl font-medium tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] sm:bottom-7 sm:text-4xl">{title}</h1>
+          </section>
+        ) : (
+          <header className="mx-auto w-full max-w-[1500px] px-6 pb-1 pt-6 text-center sm:px-10 sm:pt-8">
+            <h1 className="text-2xl font-medium tracking-tight text-white sm:text-4xl">{title}</h1>
+          </header>
+        )}
+      <section className={cn("mx-auto flex w-full max-w-[1500px] flex-col justify-center overflow-hidden px-0 sm:px-8", coverUrl ? "min-h-[70vh] py-2 sm:py-3" : "min-h-[calc(100vh-90px)] py-3 sm:py-4")}>
         {q.error ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
