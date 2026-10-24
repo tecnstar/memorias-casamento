@@ -6,8 +6,15 @@ import { toast } from "sonner";
 import { Heart, MessageCircle, Camera, ImagePlus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  addComment, confirmUpload, createUpload, deletePhoto, enterGallery,
-  getGalleryLanding, listComments, listPhotos, toggleReaction,
+  addComment,
+  confirmUpload,
+  createUpload,
+  deletePhoto,
+  enterGallery,
+  getGalleryLanding,
+  listComments,
+  listPhotos,
+  toggleReaction,
 } from "@/lib/gallery.functions";
 import { validateImage } from "@/lib/gallery-rules";
 import { Button } from "@/components/ui/button";
@@ -89,7 +96,7 @@ function GuestGallery() {
       </main>
     );
 
-  if (token) return <Photos slug={slug} token={token} title={q.data.title} onExpired={() => saveToken(null)} />;
+  if (token) return <Photos slug={slug} token={token} title={q.data.title} coverUrl={q.data.coverUrl} onExpired={() => saveToken(null)} />;
 
   return (
     <main className="relative flex min-h-screen items-end justify-center overflow-hidden bg-muted px-5 pb-10 sm:items-center">
@@ -109,7 +116,7 @@ function GuestGallery() {
 
 type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; comments: number };
 
-function Photos({ slug, token, title, onExpired }: { slug: string; token: string; title: string; onExpired: () => void }) {
+function Photos({ slug, token, title, coverUrl, onExpired }: { slug: string; token: string; title: string; coverUrl: string | null; onExpired: () => void }) {
   const qc = useQueryClient();
   const list = useServerFn(listPhotos);
   const react = useServerFn(toggleReaction);
@@ -204,19 +211,34 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
   const current = open ? photos.find((p) => p.id === open.id) ?? open : null;
 
   return (
-    <div className="relative h-screen flex flex-col">
-      {/* Header */}
-      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/60 to-transparent">
-        <h1 className="text-lg font-medium text-white drop-shadow-lg truncate max-w-[70%]">{title}</h1>
-        {photos.length > 0 && (
-          <span className="text-sm text-white/80 bg-black/30 px-3 py-1 rounded-full backdrop-blur-sm">
-            {currentSlide + 1} / {photos.length}
-          </span>
+    <div className="relative flex flex-col min-h-screen">
+      {/* =========================
+         HERO / FEATURED IMAGE
+         ========================= */}
+      <section className="relative flex-shrink-0 aspect-[16/9] overflow-hidden rounded-t-2xl bg-black/60">
+        {coverUrl ? (
+          <img
+            src={coverUrl}
+            alt={title}
+            className="w-full h-full object-cover transition-opacity duration-500 hover:opacity-90"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-muted/50">
+            <div className="text-center">
+              <Camera className="size-12 text-muted-foreground mb-2" />
+              <p className="text-sm text-muted-foreground">Nenhuma capa definida</p>
+              <p className="text-xs text-muted-foreground/60">Adicione uma capa nas Configurações da galeria</p>
+            </div>
+          </div>
         )}
-      </header>
+        {/* Subtle gradient overlay for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-transparent" />
+      </section>
 
-      {/* Carousel */}
-      <div className="flex-1 flex items-center justify-center bg-black overflow-hidden">
+      {/* =========================
+         PHOTO CAROUSEL
+         ========================= */}
+      <section className="flex-1 p-4 sm:p-6 overflow-x-hidden">
         {q.error ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <p className="text-destructive mb-4">Não foi possível carregar as fotos.</p>
@@ -245,52 +267,46 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                 setCurrentSlide(api.selectedScrollSnap());
               });
             }}
-            className="w-full h-full"
+            className="w-full"
           >
-            <CarouselContent className="h-screen">
+            <CarouselContent className="flex-1 flex items-start gap-6 overflow-x-auto pb-6 scrollbar-hide">
               {photos.map((p) => (
-                <CarouselItem key={p.id} className="h-screen flex items-center justify-center p-0 sm:p-4">
-                  <button
-                    className="relative w-full h-full flex items-center justify-center group"
-                    onClick={() => setOpen(p)}
-                  >
-                    <img
-                      src={p.url}
-                      alt={`Foto de ${p.uploaderName}`}
-                      className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none">
-                      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 pointer-events-auto">
-                        <span className="text-white text-sm font-medium bg-black/40 px-3 py-1.5 rounded-full backdrop-blur-sm">
-                          {p.uploaderName}
-                        </span>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); heart(p); }}
-                          className="flex items-center gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors backdrop-blur-sm"
-                        >
-                          <Heart className={`size-5 ${p.reacted ? "fill-red-500 text-red-500" : ""}`} />
-                          {p.reactions > 0 && <span>{p.reactions}</span>}
-                        </button>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setOpen(p); }}
-                          className="flex items-center gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors backdrop-blur-sm"
-                        >
-                          <MessageCircle className="size-5" />
-                          {p.comments > 0 && <span>{p.comments}</span>}
-                        </button>
-                      </div>
+                <CarouselItem
+                  key={p.id}
+                  className="flex-shrink-0 min-w-min w-[300px] sm:w-[400px] bg-card rounded-2xl shadow-lg border border-border p-6 flex flex-col items-center transition-all duration-300 group hover:scale-[1.02]"
+                >
+                  <img
+                    src={p.url}
+                    alt={`Foto de ${p.uploaderName}`}
+                    className="w-full h-48 sm:h-64 object-contain rounded-lg mb-4 group-hover:opacity-90"
+                  />
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground mb-1">{p.uploaderName}</p>
+                    <div className="flex gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors">
+                      <Heart className={`size-4 ${p.reacted ? "fill-red-500 text-red-500" : ""}`} />
+                      {p.reactions > 0 && <span>{p.reactions}</span>}
                     </div>
-                  </button>
+                    <div className="flex gap-1.5 text-white bg-black/40 px-3 py-1.5 rounded-full hover:bg-black/60 transition-colors mt-2">
+                      <MessageCircle className="size-4" />
+                      {p.comments > 0 && <span>{p.comments}</span>}
+                    </div>
+                  </div>
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious className="left-2 sm:left-4 top-1/2 -translate-y-1/2 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all" />
-            <CarouselNext className="right-2 sm:right-4 top-1/2 -translate-y-1/2 h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all" />
+            <CarouselPrevious
+              className="absolute left-0 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all z-20"
+            />
+            <CarouselNext
+              className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/30 border-0 text-white hover:bg-black/50 hover:text-white transition-all z-20"
+            />
           </Carousel>
         )}
-      </div>
+      </section>
 
-      {/* Floating camera button */}
+      {/* =========================
+         FLOATING CAMERA BUTTON
+         ========================= */}
       <div className="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-3">
         {showUploadMenu && (
           <div className="flex flex-col gap-3 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -333,11 +349,15 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
         </Button>
       </div>
 
-      {/* Hidden file inputs */}
+      {/* =========================
+         HIDDEN FILE INPUTS
+         ========================= */}
       <input ref={libRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => handleFileSelect(e.target.files)} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => handleFileSelect(e.target.files)} />
 
-      {/* Name input modal */}
+      {/* =========================
+         NAME INPUT MODAL
+         ========================= */}
       <Dialog open={showNameModal} onOpenChange={setShowNameModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -361,7 +381,9 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
         </DialogContent>
       </Dialog>
 
-      {/* Photo detail dialog */}
+      {/* =========================
+         PHOTO DETAIL DIALOG
+         ========================= */}
       <Dialog open={!!current} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-h-[95vh] overflow-y-auto p-0 sm:max-w-3xl">
           {current && (
@@ -372,8 +394,7 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                   <span className="text-sm text-muted-foreground">Enviada por {current.uploaderName}</span>
                   <div className="flex gap-2">
                     <Button size="sm" variant="ghost" onClick={() => heart(current)} className="gap-1.5">
-                      <Heart className={current.reacted ? "fill-primary text-primary" : ""} size={16} />
-                      {current.reactions > 0 && <span>{current.reactions}</span>}
+                      <Heart className={current.reacted ? "fill-primary text-primary" : ""} size={16} />{current.reactions > 0 && <span>{current.reactions}</span>}
                     </Button>
                     {isOwner && <Button size="sm" variant="ghost" onClick={() => del(current)} aria-label="Excluir foto"><Trash2 size={16} /></Button>}
                   </div>
@@ -385,7 +406,9 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
         </DialogContent>
       </Dialog>
 
-      {/* Loading overlay */}
+      {/* =========================
+         LOADING OVERLAY
+         ========================= */}
       {uploading && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 bg-card p-6 rounded-xl shadow-xl border border-border">
