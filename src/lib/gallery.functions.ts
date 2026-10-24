@@ -6,6 +6,7 @@ import { ALLOWED_TYPES, MAX_BYTES, extFor } from "./gallery-rules";
 const BUCKET = "media";
 const SESSION_DAYS = 7;
 const SIGNED_URL_SECONDS = 60 * 60;
+type PhotoReactionType = "like" | "fire" | "cheers" | "confetti" | "love";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -136,7 +137,7 @@ export const listPhotos = createServerFn({ method: "POST" })
       .single();
     const { data: photos, error } = await db
       .from("photos")
-      .select("id, storage_path, uploader_name, created_at, reactions(visitor_id), comments(count)")
+      .select("id, storage_path, uploader_name, created_at, reactions(visitor_id, reaction_type), comments(count)")
       .eq("gallery_id", galleryId)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -148,8 +149,10 @@ export const listPhotos = createServerFn({ method: "POST" })
     return {
       title: g?.title ?? "",
       photos: (photos ?? []).map((p, i) => {
-        const r = (p.reactions ?? []) as { visitor_id: string }[];
+        const r = (p.reactions ?? []) as { visitor_id: string; reaction_type: PhotoReactionType }[];
         const c = (p.comments ?? []) as unknown as { count: number }[];
+        const reactionCounts: Record<PhotoReactionType, number> = { like: 0, fire: 0, cheers: 0, confetti: 0, love: 0 };
+        for (const reaction of r) reactionCounts[reaction.reaction_type]++;
         return {
           id: p.id,
           url: urls?.[i]?.signedUrl ?? "",
@@ -157,6 +160,8 @@ export const listPhotos = createServerFn({ method: "POST" })
           createdAt: p.created_at,
           reactions: r.length,
           reacted: r.some((x) => x.visitor_id === data.visitorId),
+          myReaction: r.find((x) => x.visitor_id === data.visitorId)?.reaction_type ?? null,
+          reactionCounts,
           comments: c[0]?.count ?? 0,
         };
       }),
@@ -207,24 +212,36 @@ export const addComment = createServerFn({ method: "POST" })
   });
 
 export const toggleReaction = createServerFn({ method: "POST" })
-  .inputValidator((d: Access & { photoId: string; visitorId: string }) => ({
-    ...access(d),
-    photoId: str(d.photoId, "photo", 64),
-    visitorId: str(d.visitorId, "visitor", 64, 8),
-  }))
+  .inputValidator((d: Access & { photoId: string; visitorId: string; reactionType: string }) => {
+    const allowed: PhotoReactionType[] = ["like", "fire", "cheers", "confetti", "love"];
+    if (!allowed.includes(d.reactionType as PhotoReactionType)) throw new Error("Reação inválida");
+    return {
+      ...access(d),
+      photoId: str(d.photoId, "photo", 64),
+      visitorId: str(d.visitorId, "visitor", 64, 8),
+      reactionType: d.reactionType as PhotoReactionType,
+    };
+  })
   .handler(async ({ data }) => {
     const galleryId = await requireAccess(data.slug, data.token);
     await photoInGallery(data.photoId, galleryId);
     const db = await admin();
     const { data: existing } = await db
       .from("reactions")
-      .select("id")
+      .select("id, reaction_type")
       .eq("photo_id", data.photoId)
       .eq("visitor_id", data.visitorId)
       .maybeSingle();
-    if (existing) await db.from("reactions").delete().eq("id", existing.id);
-    else await db.from("reactions").insert({ photo_id: data.photoId, visitor_id: data.visitorId });
-    return { reacted: !existing };
+    if (existing?.reaction_type === data.reactionType) {
+      await db.from("reactions").delete().eq("id", existing.id);
+      return { reactionType: null };
+    }
+    if (existing) {
+      await db.from("reactions").update({ reaction_type: data.reactionType }).eq("id", existing.id);
+    } else {
+      await db.from("reactions").insert({ photo_id: data.photoId, visitor_id: data.visitorId, reaction_type: data.reactionType });
+    }
+    return { reactionType: data.reactionType };
   });
 
 export const createUpload = createServerFn({ method: "POST" })

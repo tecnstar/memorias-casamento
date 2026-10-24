@@ -227,18 +227,21 @@ export type Database = {
           created_at: string
           id: string
           photo_id: string
+          reaction_type: string
           visitor_id: string
         }
         Insert: {
           created_at?: string
           id?: string
           photo_id: string
+          reaction_type?: string
           visitor_id: string
         }
         Update: {
           created_at?: string
           id?: string
           photo_id?: string
+          reaction_type?: string
           visitor_id?: string
         }
         Relationships: [

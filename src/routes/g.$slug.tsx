@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Heart, MessageCircle, Camera, ImagePlus, Trash2, X } from "lucide-react";
+import { MessageCircle, Camera, ImagePlus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   addComment,
@@ -118,7 +118,15 @@ function GuestGallery() {
   );
 }
 
-type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; comments: number };
+type ReactionType = "like" | "fire" | "cheers" | "confetti" | "love";
+type Photo = { id: string; url: string; uploaderName: string; reactions: number; reacted: boolean; reactionCounts: Record<ReactionType, number>; myReaction: ReactionType | null; comments: number };
+const reactionOptions: { type: ReactionType; label: string; emoji: string }[] = [
+  { type: "like", label: "Curtir", emoji: "❤️" },
+  { type: "fire", label: "Fogo", emoji: "🔥" },
+  { type: "cheers", label: "Brindar", emoji: "🥂" },
+  { type: "confetti", label: "Comemorar", emoji: "🎉" },
+  { type: "love", label: "Apaixonado", emoji: "😍" },
+];
 
 function Photos({ slug, token, title, onExpired }: { slug: string; token: string; title: string; onExpired: () => void }) {
   const qc = useQueryClient();
@@ -194,9 +202,9 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
     setPendingFiles(null);
   }
 
-  async function heart(p: Photo) {
+  async function reactToPhoto(p: Photo, reactionType: ReactionType) {
     try {
-      await react({ data: { slug, token, photoId: p.id, visitorId: vid } });
+      await react({ data: { slug, token, photoId: p.id, visitorId: vid, reactionType } });
       qc.invalidateQueries({ queryKey: qk });
     } catch (e) { toast.error(errMsg(e)); }
   }
@@ -262,11 +270,14 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                     </button>
                     <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-5 pb-4 pt-12 sm:px-7 sm:pb-5">
                       <span className="truncate pr-4 text-sm font-medium text-white/90">{p.uploaderName}</span>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button onClick={() => heart(p)} aria-label="Curtir foto" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
-                          <Heart className={cn("size-4", p.reacted && "fill-rose-400 text-rose-400")} />{p.reactions > 0 && <span className="text-xs">{p.reactions}</span>}
-                        </button>
-                        <button onClick={() => setOpen(p)} aria-label="Ver comentários" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
+                      <div className="flex shrink-0 items-center gap-1">
+                        {reactionOptions.map((option) => (
+                          <button key={option.type} onClick={() => reactToPhoto(p, option.type)} aria-label={`${option.label}: ${p.reactionCounts[option.type] ?? 0}`} aria-pressed={p.myReaction === option.type} className={cn("flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-2 text-white transition hover:bg-white/15", p.myReaction === option.type && "bg-pink-500/25 ring-1 ring-pink-300/50")}>
+                            <span aria-hidden="true" className="text-base">{option.emoji}</span>
+                            {(p.reactionCounts[option.type] ?? 0) > 0 && <span className="text-[10px]">{p.reactionCounts[option.type]}</span>}
+                          </button>
+                        ))}
+                        <button onClick={() => setOpen(p)} aria-label="Ver comentários" className="flex h-9 items-center gap-1 rounded-full bg-black/35 px-2 text-white backdrop-blur transition hover:bg-white/15">
                           <MessageCircle className="size-4" />{p.comments > 0 && <span className="text-xs">{p.comments}</span>}
                         </button>
                       </div>
@@ -367,10 +378,13 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
               <div className="p-4 space-y-4 bg-card">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Enviada por {current.uploaderName}</span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => heart(current)} className="gap-1.5">
-                      <Heart className={current.reacted ? "fill-primary text-primary" : ""} size={16} />{current.reactions > 0 && <span>{current.reactions}</span>}
-                    </Button>
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    {reactionOptions.map((option) => (
+                      <button key={option.type} onClick={() => reactToPhoto(current, option.type)} aria-label={`${option.label}: ${current.reactionCounts[option.type] ?? 0}`} aria-pressed={current.myReaction === option.type} className={cn("flex h-9 items-center gap-1 rounded-full px-2 text-sm transition hover:bg-muted", current.myReaction === option.type && "bg-pink-500/15 text-pink-300")}>
+                        <span aria-hidden="true">{option.emoji}</span>
+                        {(current.reactionCounts[option.type] ?? 0) > 0 && <span className="text-xs">{current.reactionCounts[option.type]}</span>}
+                      </button>
+                    ))}
                     {isOwner && <Button size="sm" variant="ghost" onClick={() => del(current)} aria-label="Excluir foto"><Trash2 size={16} /></Button>}
                   </div>
                 </div>
