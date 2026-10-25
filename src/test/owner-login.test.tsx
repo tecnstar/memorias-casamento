@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
   useNavigate: () => navigate,
 }));
-import { AuthPage } from "@/components/auth-page";
+import { AuthPage } from "@/routes/auth";
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
