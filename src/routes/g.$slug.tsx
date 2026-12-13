@@ -265,10 +265,11 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                       <div className="flex shrink-0 items-center gap-2">
                         <button onClick={() => heart(p)} aria-label="Curtir foto" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
                           <Heart className={cn("size-4", p.reacted && "fill-rose-400 text-rose-400")} />{p.reactions > 0 && <span className="text-xs">{p.reactions}</span>}
-                        </button>
+                                                {/* COMENTÁRIOS DESATIVADOS
                         <button onClick={() => setOpen(p)} aria-label="Ver comentários" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
                           <MessageCircle className="size-4" />{p.comments > 0 && <span className="text-xs">{p.comments}</span>}
                         </button>
+                        */}
                       </div>
                     </div>
                   </article>
@@ -374,7 +375,9 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                     {isOwner && <Button size="sm" variant="ghost" onClick={() => del(current)} aria-label="Excluir foto"><Trash2 size={16} /></Button>}
                   </div>
                 </div>
+                  {/* COMENTÁRIOS DESATIVADOS
                 <Comments slug={slug} token={token} photoId={current.id} name={name} setName={setName} onPosted={() => qc.invalidateQueries({ queryKey: qk })} />
+                */}
               </div>
             </div>
           )}
