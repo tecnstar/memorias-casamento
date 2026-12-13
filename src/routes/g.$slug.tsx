@@ -279,9 +279,11 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
         )}
       </section>
 
-      {/* =========================
-         FLOATING CAMERA BUTTON
-         ========================= */}
+           {/* =========================
+         UPLOAD DESATIVADO (temporariamente)
+         Botão flutuante da câmera + inputs de arquivo ocultos.
+         Para reativar, remova este comentário e descomente o bloco abaixo.
+
       <div className="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-3">
         {showUploadMenu && (
           <div className="flex flex-col gap-3 mb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -324,11 +326,9 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
         </Button>
       </div>
 
-      {/* =========================
-         HIDDEN FILE INPUTS
-         ========================= */}
       <input ref={libRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => handleFileSelect(e.target.files)} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => handleFileSelect(e.target.files)} />
+      ========================= */}
 
       {/* =========================
          NAME INPUT MODAL
