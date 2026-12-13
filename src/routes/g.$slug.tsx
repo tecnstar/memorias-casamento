@@ -265,7 +265,8 @@ function Photos({ slug, token, title, onExpired }: { slug: string; token: string
                       <div className="flex shrink-0 items-center gap-2">
                         <button onClick={() => heart(p)} aria-label="Curtir foto" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
                           <Heart className={cn("size-4", p.reacted && "fill-rose-400 text-rose-400")} />{p.reactions > 0 && <span className="text-xs">{p.reactions}</span>}
-                                                {/* COMENTÁRIOS DESATIVADOS
+                        </button>
+                        {/* COMENTÁRIOS DESATIVADOS
                         <button onClick={() => setOpen(p)} aria-label="Ver comentários" className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-white backdrop-blur transition hover:bg-white/15">
                           <MessageCircle className="size-4" />{p.comments > 0 && <span className="text-xs">{p.comments}</span>}
                         </button>
